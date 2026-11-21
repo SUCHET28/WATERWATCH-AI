@@ -198,15 +198,15 @@ with tab_pred:
                 fig_bar.add_trace(go.Bar(y=['Prob'], x=[res['prob_non_potable']*100], name='Unsafe', orientation='h', marker_color='#e63946', text=f"Unsafe: {res['prob_non_potable']*100:.1f}%", textposition='inside'))
                 fig_bar.add_trace(go.Bar(y=['Prob'], x=[res['prob_potable']*100], name='Potable', orientation='h', marker_color='#2a9d8f', text=f"Potable: {res['prob_potable']*100:.1f}%", textposition='inside'))
                 fig_bar.update_layout(barmode='stack', height=110, margin=dict(l=10, r=10, t=10, b=10), showlegend=False)
-                st.plotly_chart(fig_bar, use_container_width=True)
+                st.plotly_chart(fig_bar, use_container_width=True, key="pred_prob_bar")
 
             risk_info = calculate_community_risk(sample_inputs, res["prob_potable"])
             cg, crd = st.columns([1, 1])
             with cg:
-                st.plotly_chart(create_risk_gauge(risk_info["score"], risk_info["tier"], risk_info["color"]), use_container_width=True)
+                st.plotly_chart(create_risk_gauge(risk_info["score"], risk_info["tier"], risk_info["color"]), use_container_width=True, key="pred_risk_gauge")
                 st.info(f"**Advisory:** {risk_info['advisory']}")
             with crd:
-                st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True)
+                st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True, key="pred_radar_chart")
 
             st.dataframe(pd.DataFrame([{"Parameter": f"{a['label']} ({a['unit']})", "Value": a["val"], "Status": a["badge"], "Diagnosis": a["msg"], "Action": a["remedy"]} for a in risk_info["audits"]]), use_container_width=True, hide_index=True)
 
@@ -224,9 +224,9 @@ with tab_eda:
         sel_f = st.selectbox("Select Parameter to Inspect:", FEATURE_NAMES, format_func=lambda x: PARAMETER_GUIDELINES[x]["label"])
         df_p = df_data.copy()
         df_p["Class"] = df_p["Potability"].map({0: "Non-Potable (0)", 1: "Potable (1)"})
-        st.plotly_chart(px.histogram(df_p, x=sel_f, color="Class", barmode="overlay", marginal="box", opacity=0.6, color_discrete_map={"Non-Potable (0)": "#e63946", "Potable (1)": "#2a9d8f"}), use_container_width=True)
+        st.plotly_chart(px.histogram(df_p, x=sel_f, color="Class", barmode="overlay", marginal="box", opacity=0.6, color_discrete_map={"Non-Potable (0)": "#e63946", "Potable (1)": "#2a9d8f"}), use_container_width=True, key="eda_histogram")
         st.markdown("#### Correlation Heatmap")
-        st.plotly_chart(px.imshow(df_data.corr(), text_auto=".2f", aspect="auto", color_continuous_scale="RdBu_r", zmin=-0.15, zmax=0.15), use_container_width=True)
+        st.plotly_chart(px.imshow(df_data.corr(), text_auto=".2f", aspect="auto", color_continuous_scale="RdBu_r", zmin=-0.15, zmax=0.15), use_container_width=True, key="eda_correlation")
 
 # TAB 3: AUDIT
 with tab_audit:
@@ -245,10 +245,10 @@ with tab_risk:
     risk_out = calculate_community_risk(sample_inputs, 0.35)
     g_col, rad_col = st.columns([1, 1])
     with g_col:
-        st.plotly_chart(create_risk_gauge(risk_out["score"], risk_out["tier"], risk_out["color"]), use_container_width=True)
+        st.plotly_chart(create_risk_gauge(risk_out["score"], risk_out["tier"], risk_out["color"]), use_container_width=True, key="risk_page_gauge")
         st.info(f"**Action Plan:** {risk_out['tier']}\n\n{risk_out['advisory']}")
     with rad_col:
-        st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True)
+        st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True, key="risk_page_radar")
 
     notice_text = f"""=======================================================
 OFFICIAL DRINKING WATER QUALITY ADVISORY
