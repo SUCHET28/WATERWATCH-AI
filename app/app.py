@@ -125,6 +125,26 @@ def create_radar_chart(sample_dict: dict):
     fig.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 250], ticksuffix="%")), height=350, margin=dict(l=30, r=30, t=20, b=30), paper_bgcolor='rgba(0,0,0,0)', legend=dict(orientation="h", y=-0.2, x=0.5, xanchor="center"))
     return fig
 
+def create_risk_gauge(risk_score: float, risk_level: str, color: str):
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=risk_score,
+        title={'text': f"<b>{risk_level}</b><br><span style='font-size:0.8em;color:gray'>Community Risk Index</span>", 'font': {'size': 16}},
+        number={'suffix': "/100", 'font': {'size': 32, 'color': color}},
+        gauge={
+            'axis': {'range': [0, 100]},
+            'bar': {'color': color, 'thickness': 0.3},
+            'steps': [
+                {'range': [0, 25], 'color': 'rgba(42, 157, 143, 0.3)'},
+                {'range': [25, 50], 'color': 'rgba(252, 191, 73, 0.3)'},
+                {'range': [50, 75], 'color': 'rgba(247, 127, 0, 0.3)'},
+                {'range': [75, 100], 'color': 'rgba(230, 57, 70, 0.35)'}
+            ]
+        }
+    ))
+    fig.update_layout(height=240, margin=dict(l=20, r=20, t=40, b=10), paper_bgcolor='rgba(0,0,0,0)')
+    return fig
+
 # 3. HEADER & TABS
 st.markdown('<div style="background: linear-gradient(135deg, #1d3557 0%, #457b9d 100%); color: white; padding: 22px 28px; border-radius: 12px; margin-bottom: 20px;"><h1 style="color: #f1faee; margin: 0 0 6px 0; font-size: 2.2rem;">💧 WATERWATCH AI</h1><p style="color: #a8dadc; margin: 0; font-size: 1.05rem;">Explainable AI-Based Water Potability Prediction and Community Risk Monitoring System</p></div>', unsafe_allow_html=True)
 st.warning("⚠️ **Public Health Notice:** WATERWATCH AI evaluates 9 physicochemical parameters for preliminary screening only. Does not replace accredited EPA/WHO laboratory assays for pathogens (E. coli) or heavy metals.", icon="🧪")
@@ -229,6 +249,15 @@ with tab_risk:
         st.info(f"**Action Plan:** {risk_out['tier']}\n\n{risk_out['advisory']}")
     with rad_col:
         st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True)
+
+    notice_text = f"""=======================================================
+OFFICIAL DRINKING WATER QUALITY ADVISORY
+Station: {s_name} | Population Impacted: {pop:,}
+Risk Rating: {risk_out['tier']} (Score: {risk_out['score']}/100)
+Advisory: {risk_out['advisory']}
+======================================================="""
+    st.text_area("Official Bulletin Notice:", notice_text, height=120)
+    st.download_button("📥 Download Official Notice (.txt)", notice_text, file_name=f"water_advisory_{s_name.replace(' ', '_')}.txt")
 
 # TAB 5: BATCH
 with tab_batch:
