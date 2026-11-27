@@ -50,29 +50,63 @@ PARAMETER_WEIGHTS = {"ph": 0.12, "Hardness": 0.08, "Solids": 0.10, "Chloramines"
 # 2. MODEL & DATA LOADING
 @st.cache_resource
 def load_model(filename: str):
-    candidates = [Path(f"models/{filename}"), Path(f"../models/{filename}"), Path(f"WATERWATCH-AI-main/models/{filename}")]
+    candidates = [
+        Path(f"models/{filename}"),
+        Path(f"../models/{filename}"),
+        Path(f"WATERWATCH-AI-main/models/{filename}"),
+        Path(__file__).parent.parent / "models" / filename
+    ]
     for p in candidates:
         if p.exists():
-            return joblib.load(p)
+            try:
+                return joblib.load(p)
+            except Exception as e:
+                st.warning(f"Failed to load {filename}: {e}")
+                return None
     return None
 
 @st.cache_data
 def load_csv_dataset():
-    candidates = [Path("data/water_potability.csv"), Path("data/raw/water_potability.csv"), Path("WATERWATCH-AI-main/data/water_potability.csv")]
+    candidates = [
+        Path("data/water_potability.csv"),
+        Path("data/raw/water_potability.csv"),
+        Path("WATERWATCH-AI-main/data/water_potability.csv"),
+        Path(__file__).parent.parent / "data" / "water_potability.csv"
+    ]
     for c in candidates:
         if c.exists():
             return pd.read_csv(c)
     return None
 
-def predict_sample(sample_dict: dict, model_type: str = "decision_tree"):
-    filename = "decision_tree_pipeline.joblib" if model_type == "decision_tree" else "gaussian_nb_pipeline.joblib"
+def predict_sample(sample_dict: dict, model_type: str = "random_forest"):
+    model_file_map = {
+        "random_forest": "random_forest_pipeline.joblib",
+        "decision_tree": "decision_tree_pipeline.joblib",
+        "gaussian_nb": "gaussian_nb_pipeline.joblib",
+    }
+    model_name_map = {
+        "random_forest": "Random Forest Classifier",
+        "decision_tree": "Decision Tree Classifier",
+        "gaussian_nb": "Gaussian Naive Bayes",
+    }
+    filename = model_file_map.get(model_type, "random_forest_pipeline.joblib")
     model = load_model(filename)
     if model is None:
-        return None
+        model = load_model("decision_tree_pipeline.joblib")
+        if model is None:
+            return None
+        model_type = "decision_tree"
+        
     df_sample = pd.DataFrame([{f: sample_dict.get(f, np.nan) for f in FEATURE_NAMES}])
     pred = int(model.predict(df_sample)[0])
     probas = model.predict_proba(df_sample)[0]
-    return {"pred": pred, "is_potable": bool(pred == 1), "prob_non_potable": float(probas[0]), "prob_potable": float(probas[1]), "model_name": "Decision Tree" if model_type == "decision_tree" else "Gaussian Naive Bayes"}
+    return {
+        "pred": pred,
+        "is_potable": bool(pred == 1),
+        "prob_non_potable": float(probas[0]),
+        "prob_potable": float(probas[1]),
+        "model_name": model_name_map.get(model_type, "Classifier")
+    }
 
 def audit_parameter(param: str, value: float):
     g = PARAMETER_GUIDELINES.get(param)
@@ -84,7 +118,17 @@ def audit_parameter(param: str, value: float):
     direction = "Low" if v < g["min_safe"] else "High"
     severity = 3 if (v > g["max_safe"] * 1.5 or v < g["min_safe"] * 0.5) else 2
     badge = "🔴 Critical" if severity == 3 else "🟠 Warning"
-    remedy_map = {"ph": "Acidic: Add soda ash/lime; Alkaline: Acid dosing.", "Hardness": "Use water softeners (ion exchange) or RO.", "Solids": "Install multi-stage Reverse Osmosis (RO).", "Chloramines": "Apply activated carbon filtration.", "Sulfate": "Deploy reverse osmosis or ion exchange.", "Conductivity": "Demineralization via deionization/RO.", "Organic_carbon": "Advanced oxidation or Granular Activated Carbon.", "Trihalomethanes": "Granular Activated Carbon (GAC) filtration.", "Turbidity": "Coagulation, flocculation, and rapid sand filtration."}
+    remedy_map = {
+        "ph": "Acidic: Add soda ash/lime; Alkaline: Acid dosing.",
+        "Hardness": "Use water softeners (ion exchange) or RO.",
+        "Solids": "Install multi-stage Reverse Osmosis (RO).",
+        "Chloramines": "Apply activated carbon filtration.",
+        "Sulfate": "Deploy reverse osmosis or ion exchange.",
+        "Conductivity": "Demineralization via deionization/RO.",
+        "Organic_carbon": "Advanced oxidation or Granular Activated Carbon.",
+        "Trihalomethanes": "Granular Activated Carbon (GAC) filtration.",
+        "Turbidity": "Coagulation, flocculation, and rapid sand filtration."
+    }
     return {"label": g["label"], "unit": g["unit"], "val": round(v, 2), "badge": badge, "severity": severity, "msg": f"{direction} ({v:.1f} vs safe max {g['max_safe']}). {g['health_impact']}", "remedy": remedy_map.get(param, "Standard municipal treatment.")}
 
 def calculate_community_risk(sample_dict: dict, prob_potable: float):
@@ -125,6 +169,26 @@ def create_radar_chart(sample_dict: dict):
     fig.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 250], ticksuffix="%")), height=350, margin=dict(l=30, r=30, t=20, b=30), paper_bgcolor='rgba(0,0,0,0)', legend=dict(orientation="h", y=-0.2, x=0.5, xanchor="center"))
     return fig
 
+def create_risk_gauge(risk_score: float, risk_level: str, color: str):
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=risk_score,
+        title={'text': f"<b>{risk_level}</b><br><span style='font-size:0.8em;color:gray'>Community Risk Index</span>", 'font': {'size': 16}},
+        number={'suffix': "/100", 'font': {'size': 32, 'color': color}},
+        gauge={
+            'axis': {'range': [0, 100]},
+            'bar': {'color': color, 'thickness': 0.3},
+            'steps': [
+                {'range': [0, 25], 'color': 'rgba(42, 157, 143, 0.3)'},
+                {'range': [25, 50], 'color': 'rgba(252, 191, 73, 0.3)'},
+                {'range': [50, 75], 'color': 'rgba(247, 127, 0, 0.3)'},
+                {'range': [75, 100], 'color': 'rgba(230, 57, 70, 0.35)'}
+            ]
+        }
+    ))
+    fig.update_layout(height=240, margin=dict(l=20, r=20, t=40, b=10), paper_bgcolor='rgba(0,0,0,0)')
+    return fig
+
 # 3. HEADER & TABS
 st.markdown('<div style="background: linear-gradient(135deg, #1d3557 0%, #457b9d 100%); color: white; padding: 22px 28px; border-radius: 12px; margin-bottom: 20px;"><h1 style="color: #f1faee; margin: 0 0 6px 0; font-size: 2.2rem;">💧 WATERWATCH AI</h1><p style="color: #a8dadc; margin: 0; font-size: 1.05rem;">Explainable AI-Based Water Potability Prediction and Community Risk Monitoring System</p></div>', unsafe_allow_html=True)
 st.warning("⚠️ **Public Health Notice:** WATERWATCH AI evaluates 9 physicochemical parameters for preliminary screening only. Does not replace accredited EPA/WHO laboratory assays for pathogens (E. coli) or heavy metals.", icon="🧪")
@@ -137,9 +201,18 @@ tab_pred, tab_eda, tab_audit, tab_risk, tab_batch = st.tabs([
 with tab_pred:
     col_pre, col_mod = st.columns([2, 1])
     with col_pre:
-        preset_choice = st.selectbox("⚡ Quick-Fill with Standard Presets:", ["Custom Input"] + list(PRESET_SAMPLES.keys()))
+        preset_choice = st.selectbox("⚡ Quick-Fill with Standard Presets:", ["Custom Input"] + list(PRESET_SAMPLES.keys()), key="pred_preset_select")
     with col_mod:
-        model_choice = st.selectbox("🤖 ML Model:", ["decision_tree", "gaussian_nb"], format_func=lambda x: "Decision Tree (63.11%)" if x == "decision_tree" else "Gaussian Naive Bayes (ROC 0.6090)")
+        model_choice = st.selectbox(
+            "🤖 ML Model:",
+            ["random_forest", "decision_tree", "gaussian_nb"],
+            format_func=lambda x: {
+                "random_forest": "🌲 Random Forest (66.31% — Champion)",
+                "decision_tree": "🌳 Decision Tree (63.11%)",
+                "gaussian_nb": "📊 Gaussian Naive Bayes (ROC 0.6090)"
+            }.get(x, x),
+            key="pred_model_select"
+        )
     
     default_vals = PRESET_SAMPLES.get(preset_choice, {})
     sample_inputs = {}
@@ -178,15 +251,15 @@ with tab_pred:
                 fig_bar.add_trace(go.Bar(y=['Prob'], x=[res['prob_non_potable']*100], name='Unsafe', orientation='h', marker_color='#e63946', text=f"Unsafe: {res['prob_non_potable']*100:.1f}%", textposition='inside'))
                 fig_bar.add_trace(go.Bar(y=['Prob'], x=[res['prob_potable']*100], name='Potable', orientation='h', marker_color='#2a9d8f', text=f"Potable: {res['prob_potable']*100:.1f}%", textposition='inside'))
                 fig_bar.update_layout(barmode='stack', height=110, margin=dict(l=10, r=10, t=10, b=10), showlegend=False)
-                st.plotly_chart(fig_bar, use_container_width=True)
+                st.plotly_chart(fig_bar, use_container_width=True, key="pred_prob_bar")
 
             risk_info = calculate_community_risk(sample_inputs, res["prob_potable"])
             cg, crd = st.columns([1, 1])
             with cg:
-                st.plotly_chart(create_risk_gauge(risk_info["score"], risk_info["tier"], risk_info["color"]), use_container_width=True)
+                st.plotly_chart(create_risk_gauge(risk_info["score"], risk_info["tier"], risk_info["color"]), use_container_width=True, key="pred_risk_gauge")
                 st.info(f"**Advisory:** {risk_info['advisory']}")
             with crd:
-                st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True)
+                st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True, key="pred_radar_chart")
 
             st.dataframe(pd.DataFrame([{"Parameter": f"{a['label']} ({a['unit']})", "Value": a["val"], "Status": a["badge"], "Diagnosis": a["msg"], "Action": a["remedy"]} for a in risk_info["audits"]]), use_container_width=True, hide_index=True)
 
@@ -201,48 +274,96 @@ with tab_eda:
         with m3: render_metric_card("Non-Potable (0)", f"{(df_data['Potability']==0).sum():,}", f"{((df_data['Potability']==0).sum()/len(df_data))*100:.1f}%", "Majority Class", "#e63946")
         with m4: render_metric_card("Missing Values", f"{df_data.isna().sum().sum():,}", "Sulfate, pH, THMs", "Median Imputed", "#f77f00")
         st.markdown("<br>", unsafe_allow_html=True)
-        sel_f = st.selectbox("Select Parameter to Inspect:", FEATURE_NAMES, format_func=lambda x: PARAMETER_GUIDELINES[x]["label"])
+        sel_f = st.selectbox("Select Parameter to Inspect:", FEATURE_NAMES, format_func=lambda x: PARAMETER_GUIDELINES[x]["label"], key="eda_param_select")
         df_p = df_data.copy()
         df_p["Class"] = df_p["Potability"].map({0: "Non-Potable (0)", 1: "Potable (1)"})
-        st.plotly_chart(px.histogram(df_p, x=sel_f, color="Class", barmode="overlay", marginal="box", opacity=0.6, color_discrete_map={"Non-Potable (0)": "#e63946", "Potable (1)": "#2a9d8f"}), use_container_width=True)
+        st.plotly_chart(px.histogram(df_p, x=sel_f, color="Class", barmode="overlay", marginal="box", opacity=0.6, color_discrete_map={"Non-Potable (0)": "#e63946", "Potable (1)": "#2a9d8f"}), use_container_width=True, key="eda_histogram")
         st.markdown("#### Correlation Heatmap")
-        st.plotly_chart(px.imshow(df_data.corr(), text_auto=".2f", aspect="auto", color_continuous_scale="RdBu_r", zmin=-0.15, zmax=0.15), use_container_width=True)
+        st.plotly_chart(px.imshow(df_data.corr(), text_auto=".2f", aspect="auto", color_continuous_scale="RdBu_r", zmin=-0.15, zmax=0.15), use_container_width=True, key="eda_corr_heatmap")
 
 # TAB 3: AUDIT
 with tab_audit:
     st.markdown("### 🤖 Model Benchmark & Screening Audit")
+    st.markdown("Comparative performance metrics across all evaluated classifiers on the held-out test set (20% split, 656 samples):")
     st.dataframe(pd.DataFrame([
-        {"Model": "Dummy Classifier (Baseline)", "Test Accuracy": "60.98%", "ROC-AUC": "0.5000", "Potable Recall": "0.00%", "5-Fold CV Acc": "60.99% ± 0.09%", "Dangerous Errors (FP)": "0 (0.0%)"},
-        {"Model": "Gaussian Naive Bayes", "Test Accuracy": "61.43%", "ROC-AUC": "0.6090", "Potable Recall": "18.75%", "5-Fold CV Acc": "62.75% ± 0.74%", "Dangerous Errors (FP)": "45 (11.25%)"},
-        {"Model": "Decision Tree Classifier", "Test Accuracy": "63.11%", "ROC-AUC": "0.6011", "Potable Recall": "26.17%", "5-Fold CV Acc": "62.98% ± 0.95%", "Dangerous Errors (FP)": "53 (13.25%)"}
+        {"Model": "🌲 Random Forest Classifier", "Test Accuracy": "66.31%", "ROC-AUC": "0.6411", "Potable Recall": "30.47%", "5-Fold CV Acc": "67.21% ± 0.47%", "Dangerous Errors (FP)": "43 (10.75%)", "Status": "⭐ Champion Model (Member 2)"},
+        {"Model": "🌳 Decision Tree Classifier", "Test Accuracy": "63.11%", "ROC-AUC": "0.6011", "Potable Recall": "26.17%", "5-Fold CV Acc": "62.98% ± 0.95%", "Dangerous Errors (FP)": "53 (13.25%)", "Status": "Interpretable Baseline"},
+        {"Model": "📊 Gaussian Naive Bayes", "Test Accuracy": "61.43%", "ROC-AUC": "0.6090", "Potable Recall": "18.75%", "5-Fold CV Acc": "62.75% ± 0.74%", "Dangerous Errors (FP)": "45 (11.25%)", "Status": "Fast Probabilistic"},
+        {"Model": "📏 Dummy Baseline", "Test Accuracy": "60.98%", "ROC-AUC": "0.5000", "Potable Recall": "0.00%", "5-Fold CV Acc": "60.99% ± 0.09%", "Dangerous Errors (FP)": "0 (0.0%)", "Status": "Zero-Skill Baseline"}
     ]), use_container_width=True, hide_index=True)
+    
+    st.markdown("#### Model Confusion Matrices & ROC Analysis")
+    fig_cols = st.columns(3)
+    cm_paths = [
+        ("Random Forest (Champion)", "results/figures/confusion_matrix_random_forest.png"),
+        ("Decision Tree (Tuned)", "results/figures/confusion_matrix_decision_tree.png"),
+        ("Gaussian Naive Bayes", "results/figures/confusion_matrix_gaussian_nb.png")
+    ]
+    for col, (title, img_p) in zip(fig_cols, cm_paths):
+        with col:
+            p = Path(img_p)
+            if p.exists():
+                st.image(str(p), caption=title, use_container_width=True)
+            elif (Path("WATERWATCH-AI-main") / img_p).exists():
+                st.image(str(Path("WATERWATCH-AI-main") / img_p), caption=title, use_container_width=True)
+            else:
+                st.caption(f"{title} (Figure not found)")
 
 # TAB 4: RISK
 with tab_risk:
     st.markdown("### 🛡️ Community Risk Monitoring Engine")
-    s_name = st.text_input("Station Identifier:", value="Community Well #3")
-    pop = st.number_input("Population Served:", value=3500)
+    s_name = st.text_input("Station Identifier:", value="Community Well #3", key="risk_station_id")
+    pop = st.number_input("Population Served:", value=3500, key="risk_population")
     risk_out = calculate_community_risk(sample_inputs, 0.35)
     g_col, rad_col = st.columns([1, 1])
     with g_col:
-        st.plotly_chart(create_risk_gauge(risk_out["score"], risk_out["tier"], risk_out["color"]), use_container_width=True)
+        st.plotly_chart(create_risk_gauge(risk_out["score"], risk_out["tier"], risk_out["color"]), use_container_width=True, key="risk_page_gauge")
         st.info(f"**Action Plan:** {risk_out['tier']}\n\n{risk_out['advisory']}")
     with rad_col:
-        st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True)
+        st.plotly_chart(create_radar_chart(sample_inputs), use_container_width=True, key="risk_page_radar")
+
+    notice_text = f"""=======================================================
+OFFICIAL DRINKING WATER QUALITY ADVISORY
+Station: {s_name} | Population Impacted: {pop:,}
+Risk Rating: {risk_out['tier']} (Score: {risk_out['score']}/100)
+Advisory: {risk_out['advisory']}
+======================================================="""
+    st.text_area("Official Bulletin Notice:", notice_text, height=120, key="risk_notice_area")
+    st.download_button("📥 Download Official Notice (.txt)", notice_text, file_name=f"water_advisory_{s_name.replace(' ', '_')}.txt", key="dl_notice_btn")
 
 # TAB 5: BATCH
 with tab_batch:
     st.markdown("### 📁 Batch CSV Assessment & Sensor Triage")
-    up_file = st.file_uploader("Upload CSV containing the 9 parameters:", type=["csv"])
+    col_b_mod, col_b_up = st.columns([1, 2])
+    with col_b_mod:
+        batch_model_choice = st.selectbox(
+            "🤖 Model for Batch Inference:",
+            ["random_forest", "decision_tree", "gaussian_nb"],
+            format_func=lambda x: {
+                "random_forest": "🌲 Random Forest (66.31% — Champion)",
+                "decision_tree": "🌳 Decision Tree (63.11%)",
+                "gaussian_nb": "📊 Gaussian Naive Bayes (ROC 0.6090)"
+            }.get(x, x),
+            key="batch_model_select"
+        )
+    with col_b_up:
+        up_file = st.file_uploader("Upload CSV containing the 9 parameters:", type=["csv"], key="batch_file_uploader")
+        
     batch_df = None
     if up_file:
         batch_df = pd.read_csv(up_file)
-    elif st.button("🧪 Run 20-Sample Demo Batch"):
+    elif st.button("🧪 Run 20-Sample Demo Batch", key="batch_demo_btn"):
         ds = load_csv_dataset()
         if ds is not None:
             batch_df = ds.sample(n=20, random_state=42)
+            
     if batch_df is not None:
-        model = load_model("decision_tree_pipeline.joblib")
+        batch_model_file = {
+            "random_forest": "random_forest_pipeline.joblib",
+            "decision_tree": "decision_tree_pipeline.joblib",
+            "gaussian_nb": "gaussian_nb_pipeline.joblib"
+        }.get(batch_model_choice, "random_forest_pipeline.joblib")
+        model = load_model(batch_model_file)
         if model:
             inp = batch_df[FEATURE_NAMES]
             preds = model.predict(inp)
@@ -257,3 +378,5 @@ with tab_batch:
             with b3: render_metric_card("Passed Potable", f"{(preds==1).sum():,}", f"{((preds==1).sum()/len(res_b))*100:.1f}%", "Screening Pass", "#2a9d8f")
             with b4: render_metric_card("Critical Unsafe", f"{(probas[:,0]>=0.70).sum():,}", "P(Unsafe) ≥ 70%", "Immediate Action", "#f77f00")
             st.dataframe(res_b, use_container_width=True)
+            csv_data = res_b.to_csv(index=False).encode('utf-8')
+            st.download_button("📥 Download Evaluated Batch CSV", data=csv_data, file_name="batch_potability_assessment.csv", mime="text/csv", key="dl_batch_btn")
