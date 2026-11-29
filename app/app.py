@@ -207,7 +207,7 @@ with tab_pred:
             "🤖 ML Model:",
             ["random_forest", "decision_tree", "gaussian_nb"],
             format_func=lambda x: {
-                "random_forest": "🌲 Random Forest (66.31% — Champion)",
+                "random_forest": "🌲 Random Forest (67.53% — Champion)",
                 "decision_tree": "🌳 Decision Tree (63.11%)",
                 "gaussian_nb": "📊 Gaussian Naive Bayes (ROC 0.6090)"
             }.get(x, x),
@@ -286,7 +286,7 @@ with tab_audit:
     st.markdown("### 🤖 Model Benchmark & Screening Audit")
     st.markdown("Comparative performance metrics across all evaluated classifiers on the held-out test set (20% split, 656 samples):")
     st.dataframe(pd.DataFrame([
-        {"Model": "🌲 Random Forest Classifier", "Test Accuracy": "66.31%", "ROC-AUC": "0.6411", "Potable Recall": "30.47%", "5-Fold CV Acc": "67.21% ± 0.47%", "Dangerous Errors (FP)": "43 (10.75%)", "Status": "⭐ Champion Model (Member 2)"},
+        {"Model": "🌲 Random Forest Classifier (Tuned)", "Test Accuracy": "67.53%", "ROC-AUC": "0.6718", "Potable Recall": "39.06%", "5-Fold CV Acc": "67.02% ± 0.53%", "Dangerous Errors (FP)": "57 (8.69%)", "Status": "⭐ Champion Model (Tuned)"},
         {"Model": "🌳 Decision Tree Classifier", "Test Accuracy": "63.11%", "ROC-AUC": "0.6011", "Potable Recall": "26.17%", "5-Fold CV Acc": "62.98% ± 0.95%", "Dangerous Errors (FP)": "53 (13.25%)", "Status": "Interpretable Baseline"},
         {"Model": "📊 Gaussian Naive Bayes", "Test Accuracy": "61.43%", "ROC-AUC": "0.6090", "Potable Recall": "18.75%", "5-Fold CV Acc": "62.75% ± 0.74%", "Dangerous Errors (FP)": "45 (11.25%)", "Status": "Fast Probabilistic"},
         {"Model": "📏 Dummy Baseline", "Test Accuracy": "60.98%", "ROC-AUC": "0.5000", "Potable Recall": "0.00%", "5-Fold CV Acc": "60.99% ± 0.09%", "Dangerous Errors (FP)": "0 (0.0%)", "Status": "Zero-Skill Baseline"}
@@ -340,7 +340,7 @@ with tab_batch:
             "🤖 Model for Batch Inference:",
             ["random_forest", "decision_tree", "gaussian_nb"],
             format_func=lambda x: {
-                "random_forest": "🌲 Random Forest (66.31% — Champion)",
+                "random_forest": "🌲 Random Forest (67.53% — Champion)",
                 "decision_tree": "🌳 Decision Tree (63.11%)",
                 "gaussian_nb": "📊 Gaussian Naive Bayes (ROC 0.6090)"
             }.get(x, x),
