@@ -228,7 +228,7 @@ def audit_parameter(param: str, value: float):
             "param": param, "label": g["label"], "unit": g["unit"],
             "val": "Missing (NaN)", "is_missing": True,
             "badge": "⚠️ Imputed", "severity": 1,
-            "msg": "Unmeasured on-site; imputed by pipeline median (333.0 mg/L).",
+            "msg": "Unmeasured on-site; imputed by the pipeline's training-set median.",
             "treatment": "Dispatch field testing for unmeasured parameter."
         }
     
@@ -797,7 +797,9 @@ with tab_risk:
     with s_col2:
         pop = st.number_input("Population Served:", min_value=1, value=4200, key="risk_population")
         
-    risk_out = calculate_community_risk(sample_inputs, 0.45)
+    res_tab4 = predict_sample(sample_inputs, model_choice)
+    prob_potable_tab4 = res_tab4["prob_potable"] if res_tab4 else 0.5
+    risk_out = calculate_community_risk(sample_inputs, prob_potable_tab4)
     
     g_col, rad_col = st.columns([1, 1])
     with g_col:
