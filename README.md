@@ -154,6 +154,7 @@ In water potability screening, **Class 1 (Potable)** is treated as the positive 
 Member 3 can integrate the serialized pipelines into the Streamlit web dashboard using the following contract:
 
 ### 1. Serialized Model Files
+- `models/random_forest_pipeline.joblib`
 - `models/gaussian_nb_pipeline.joblib`
 - `models/decision_tree_pipeline.joblib`
 
@@ -233,7 +234,13 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Canonical Notebook Execution Order
+### 4. Run the Streamlit Web Application
+```bash
+streamlit run app/app.py --server.port 8501
+```
+Then open `http://localhost:8501` in your browser.
+
+### 5. Canonical Notebook Execution Order
 To reproduce Member 1's experimental pipeline, execute the notebooks in the following strict order:
 1. **`notebooks/01_dataset_exploration.ipynb`**:
    - Loads `data/raw/water_potability.csv`.
