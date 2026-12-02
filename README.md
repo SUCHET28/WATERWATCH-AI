@@ -128,8 +128,9 @@ The actual benchmark results for all three models on the held-out test set (656 
 | Model | Test Accuracy | Precision (Macro) | Precision (Weighted) | Recall (Non-Potable / 0) | Recall (Potable / 1) | F1-Score (Macro) | F1-Score (Weighted) | ROC-AUC | Dangerous Errors (Actual 0 $\rightarrow$ Pred 1) | Dangerous Error Rate (%) | 5-Fold CV Acc Mean | 5-Fold CV Acc Std | 5-Fold CV F1-Macro Mean | 5-Fold CV F1-Macro Std |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Dummy Classifier (Baseline)** | 0.6098 | 0.3049 | 0.3718 | 1.0000 | 0.0000 | 0.3788 | 0.4619 | 0.5000 | **0** | **0.00%** | 0.6099 | 0.0009 | 0.3789 | 0.0004 |
-| **Gaussian Naive Bayes** | 0.6143 | 0.5733 | 0.5859 | 0.8875 | 0.1875 | 0.5062 | 0.5569 | **0.6090** | **45** | **11.25%** | 0.6275 | 0.0074 | **0.5393** | 0.0129 |
-| **Decision Tree Classifier** | **0.6311** | **0.6029** | **0.6126** | 0.8675 | **0.2617** | **0.5489** | **0.5912** | **0.6011** | **53** | **13.25%** | **0.6298** | 0.0095 | 0.5192 | 0.0307 |
+| **Gaussian Naive Bayes** | 0.6143 | 0.5733 | 0.5859 | 0.8875 | 0.1875 | 0.5062 | 0.5569 | 0.6090 | **45** | **11.25%** | 0.6275 | 0.0074 | 0.5393 | 0.0129 |
+| **Decision Tree Classifier** | 0.6311 | 0.6029 | 0.6126 | 0.8675 | 0.2617 | 0.5489 | 0.5912 | 0.6011 | **53** | **13.25%** | 0.6298 | 0.0095 | 0.5192 | 0.0307 |
+| **Random Forest Classifier** | **0.6631** | **0.6560** | **0.6584** | **0.8925** | **0.3047** | **0.5887** | **0.6271** | **0.6411** | **43** | **10.75%** | **0.6721** | 0.0047 | **0.6096** | 0.0092 |
 
 *CSV Export:* `results/metrics/final_model_comparison.csv`  
 *JSON Export:* `results/metrics/evaluation_summary.json`
@@ -240,7 +241,19 @@ streamlit run app/app.py --server.port 8501
 ```
 Then open `http://localhost:8501` in your browser.
 
-### 5. Canonical Notebook Execution Order
+### 5. Run Automated Verification & Diagnostic Commands
+```bash
+# Run full pytest suite (all 5 test files)
+pytest -q
+
+# Syntax & bytecode compile check
+python -m compileall -q app scripts tests src
+
+# Inspect any 9-feature sample with Gaussian Naive Bayes
+python scripts/diagnose_gnb.py --ph 7.3 --Hardness 125 --Solids 500 --Chloramines 3.2 --Sulfate 200 --Conductivity 400 --Organic_carbon 4.5 --Trihalomethanes 40 --Turbidity 1.5
+```
+
+### 6. Canonical Notebook Execution Order
 To reproduce Member 1's experimental pipeline, execute the notebooks in the following strict order:
 1. **`notebooks/01_dataset_exploration.ipynb`**:
    - Loads `data/raw/water_potability.csv`.

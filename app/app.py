@@ -1184,12 +1184,23 @@ with tab_batch:
     if batch_df is not None:
         try:
             res_b = evaluate_batch_dataframe(batch_df, batch_model_choice)
-            b1, b2, b3, b4 = st.columns(4)
-            with b1: render_metric_card("Total Samples", f"{len(res_b):,}", "Batch Size", "100% Evaluated", "#457b9d")
-            with b2: render_metric_card("Flagged Unsafe", f"{(res_b['Potability_Prediction']=='Non-Potable').sum():,}", f"{((res_b['Potability_Prediction']=='Non-Potable').sum()/len(res_b))*100:.1f}%", "Priority Triage", "#e63946")
-            with b3: render_metric_card("Passed Potable", f"{(res_b['Potability_Prediction']=='Potable').sum():,}", f"{((res_b['Potability_Prediction']=='Potable').sum()/len(res_b))*100:.1f}%", "Screening Pass", "#2a9d8f")
-            with b4: render_metric_card("Critical Unsafe", f"{(res_b['NonPotable_Probability']>=0.70).sum():,}", "P(Unsafe) ≥ 70%", "Immediate Action", "#f77f00")
+            n_total = len(res_b)
+            n_potable = int((res_b["Potability_Prediction"] == "Potable").sum())
+            n_non_potable = int((res_b["Potability_Prediction"] == "Non-Potable").sum())
+            n_ood = int(res_b["OOD_Input_Flag"].sum())
+            n_critical = int((res_b["NonPotable_Probability"] >= 0.70).sum())
 
+            b1, b2, b3, b4, b5 = st.columns(5)
+            with b1: render_metric_card("Total Samples", f"{n_total:,}", "Batch Size", "100% Evaluated", "#457b9d")
+            with b2: render_metric_card("Potable Predictions", f"{n_potable:,}", f"{(n_potable/n_total)*100:.1f}%", "Screening Pass", "#2a9d8f")
+            with b3: render_metric_card("Non-Potable Predictions", f"{n_non_potable:,}", f"{(n_non_potable/n_total)*100:.1f}%", "Priority Triage", "#e63946")
+            with b4: render_metric_card("OOD Samples", f"{n_ood:,}", f"{(n_ood/n_total)*100:.1f}%", "Outside Train Range", "#fcbf49")
+            with b5: render_metric_card("Critical Unsafe", f"{n_critical:,}", "P(Unsafe) ≥ 70%", "Immediate Action", "#f77f00")
+
+            st.caption(
+                "⚠️ **Batch Screening Notice:** Batch ML predictions are preliminary screening indicators only "
+                "(61.4%–66.3% dataset accuracy). Always verify flagged or potable samples with certified laboratory testing."
+            )
             st.dataframe(res_b, use_container_width=True)
         except ValueError as exc:
             st.error(f"❌ Batch validation error: {exc}")
